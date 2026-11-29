@@ -7,30 +7,24 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 
 ## Decision 1
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** MongoDB (with Mongoose) as the database, as part of the MERN stack.
+- **Rejected:** PostgreSQL.
+- **Why:** I already know the MERN stack well, and with about five days and roughly 12 hours of work, speed mattered more than the ideal fit. I know a relational database would be more natural here, because orders, order lines and collaborators are all relationships. I accepted that trade-off on purpose: in MongoDB, more of the rules have to be enforced in the application code instead of the database.
 
 ## Decision 2
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** Store prices as whole numbers in paise (for example, 99.50 rupees is saved as 9950).
+- **Rejected:** Storing prices as decimal numbers in rupees.
+- **Why:** Decimal numbers can give small rounding errors (0.1 + 0.2 is not exactly 0.3). In an app that adds up order totals and daily revenue, those errors would slowly make the numbers wrong. Whole numbers avoid that completely.
 
 ## Decision 3
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** Check the user's role on the server for every request, and load the user from the database each time instead of trusting only what is inside the token.
+- **Rejected:** Only hiding manager buttons in the UI, and trusting the role stored in the login token.
+- **Why:** Hiding a button does not stop someone from calling the API directly, so the server has to enforce the rules. Loading the user on every request means that if a manager disables an account, that person is blocked immediately, even if their token has not expired. The trade-off is one extra database query per request, which is fine at this size.
 
 ## Decision 4
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
-
-## Decision 5
-
-- **Chose:**
-- **Rejected:**
-- **Why:**
+- **Chose:** Archive menu items (hide them) instead of deleting them.
+- **Rejected:** Deleting menu items from the database.
+- **Why:** Old orders will point to menu items. If an item is deleted, past orders would lose what was sold, and the history would break. Archived items disappear for waiters but stay in the data for managers and for old orders.
