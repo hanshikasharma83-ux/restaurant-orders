@@ -9,7 +9,7 @@ app.use(cors({ origin: process.env.CLIENT_ORIGIN || '*' }));
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
-
+app.use('/api/auth', require('./routes/auth'));
 // Central error handler. express-async-errors makes Express 4 forward errors
 // thrown inside async route handlers here, instead of hanging the request.
 app.use((err, req, res, next) => {
