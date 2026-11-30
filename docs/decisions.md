@@ -28,3 +28,15 @@ below, not necessarily the last one; add a **Later reversed:** line to whichever
 - **Chose:** Archive menu items (hide them) instead of deleting them.
 - **Rejected:** Deleting menu items from the database.
 - **Why:** Old orders will point to menu items. If an item is deleted, past orders would lose what was sold, and the history would break. Archived items disappear for waiters but stay in the data for managers and for old orders.
+
+## Decision 5
+
+- **Chose:** Store order lines inside the order document, as a list.
+- **Rejected:** Keeping the lines in a separate collection and linking them to the order.
+- **Why:** A line only ever belongs to one order, and I always need the lines together with the order (to show it, to add up the total, to show it to the waiter). With the lines inside the order, one query returns everything, and adding a line is a single update. The cost is that questions across all lines, such as which item sold the most, need a bit more work. At the size of a restaurant order, that is a good trade.
+
+## Decision 6
+
+- **Chose:** Copy the item name and the price onto each order line at the moment it is added, and calculate totals on the server from those copies.
+- **Rejected:** Reading the name and price from the menu each time the order is shown, or trusting a total sent by the browser.
+- **Why:** If the manager changes a price, old and open orders must keep what the customer was told. I checked this by changing a price after an order was placed: the line stayed at the old price and the total did not change. Calculating the total on the server also means nobody can send a wrong total from the browser.
