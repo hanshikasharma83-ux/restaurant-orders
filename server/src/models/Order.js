@@ -4,6 +4,7 @@ const STATUSES = ['placed', 'accepted', 'preparing', 'ready', 'served', 'cancell
 
 // A line keeps a copy of the item name and the price at the moment it was
 // added. If the manager changes the price later, old orders must not change.
+// A line is never deleted. Voiding only marks it, so the original record stays.
 const lineSchema = new mongoose.Schema({
   menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem', required: true },
   itemName: { type: String, required: true },
@@ -11,6 +12,10 @@ const lineSchema = new mongoose.Schema({
   quantity: { type: Number, required: true, min: 1 },
   instructions: { type: String, trim: true, default: '' },
   addedAt: { type: Date, default: Date.now },
+  voided: { type: Boolean, default: false },
+  voidReason: { type: String, default: '' },
+  voidedAt: { type: Date },
+  voidedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 });
 
 const orderSchema = new mongoose.Schema(

@@ -5,6 +5,7 @@ const OrderEvent = require('../models/OrderEvent');
 const MenuItem = require('../models/MenuItem');
 const { requireAuth } = require('../middleware/auth');
 const { recordEvent } = require('../utils/timeline');
+const { explainBadMove } = require('../utils/lifecycle');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -21,9 +22,11 @@ function canAccess(order, user) {
 }
 
 // The total is always calculated on the server from the prices saved on the
-// lines, never from a number sent by the browser.
+// lines, never from a number sent by the browser. Void lines are not counted.
 function totalMinor(order) {
-  return order.lines.reduce((sum, l) => sum + l.unitPriceMinor * l.quantity, 0);
+  return order.lines
+    .filter((l) => !l.voided)
+    .reduce((sum, l) => sum + l.unitPriceMinor * l.quantity, 0);
 }
 
 function present(order) {
@@ -42,6 +45,8 @@ function present(order) {
       unitPrice: l.unitPriceMinor / 100,
       quantity: l.quantity,
       instructions: l.instructions,
+      voided: l.voided,
+      voidReason: l.voidReason,
     })),
     totalMinor: total,
     total: total / 100,
@@ -128,6 +133,70 @@ router.post('/:id/lines', loadOrder, async (req, res) => {
     instructions: line.instructions,
   });
   res.status(201).json({ order: present(order) });
+});
+
+// Marks a line as void. The line stays in the order, so the original record is
+// kept, but it no longer counts in the total.
+router.post('/:id/lines/:lineId/void', loadOrder, async (req, res) => {
+  const order = req.order;
+  if (['served', 'cancelled'].includes(order.status)) {
+    return res
+      .status(409)
+      .json({ error: `Lines cannot be voided on an order that is ${order.status}.` });
+  }
+
+  const reason = String((req.body || {}).reason || '').trim();
+  if (!reason) return res.status(400).json({ error: 'A reason is required to void a line.' });
+  if (reason.length > 300) {
+    return res.status(400).json({ error: 'The reason can be at most 300 characters.' });
+  }
+  if (!mongoose.isValidObjectId(req.params.lineId)) {
+    return res.status(400).json({ error: 'Invalid line id.' });
+  }
+
+  const line = order.lines.id(req.params.lineId);
+  if (!line) return res.status(404).json({ error: 'Line not found on this order.' });
+  if (line.voided) return res.status(409).json({ error: 'This line is already void.' });
+
+  line.voided = true;
+  line.voidReason = reason;
+  line.voidedAt = new Date();
+  line.voidedBy = req.user._id;
+  await order.save();
+
+  await recordEvent(order, req.user, 'line_voided', {
+    lineId: line._id,
+    itemName: line.itemName,
+    quantity: line.quantity,
+    reason,
+  });
+  res.json({ order: present(order) });
+});
+
+// Moves the order to a new status, or cancels it. The rules live in
+// utils/lifecycle.js. A move that is not allowed is rejected with the reason.
+router.post('/:id/status', loadOrder, async (req, res) => {
+  const to = String((req.body || {}).status || '').trim().toLowerCase();
+  const from = req.order.status;
+
+  const problem = explainBadMove(from, to);
+  if (problem) return res.status(409).json({ error: problem });
+
+  // The update only goes through if the status is still what we just checked,
+  // so two people pressing a button at the same moment cannot both win.
+  const updated = await Order.findOneAndUpdate(
+    { _id: req.order._id, status: from },
+    { status: to },
+    { new: true }
+  );
+  if (!updated) {
+    return res
+      .status(409)
+      .json({ error: 'This order was just changed by someone else. Please reload it.' });
+  }
+
+  await recordEvent(updated, req.user, 'status_changed', { from, to });
+  res.json({ order: present(updated) });
 });
 
 router.post('/:id/notes', loadOrder, async (req, res) => {
