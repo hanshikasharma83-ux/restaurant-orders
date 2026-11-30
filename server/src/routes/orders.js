@@ -1,8 +1,10 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
+const OrderEvent = require('../models/OrderEvent');
 const MenuItem = require('../models/MenuItem');
 const { requireAuth } = require('../middleware/auth');
+const { recordEvent } = require('../utils/timeline');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -47,6 +49,10 @@ function present(order) {
   };
 }
 
+function presentEvent(e) {
+  return { id: e._id, type: e.type, actor: e.actorName, details: e.details, at: e.createdAt };
+}
+
 async function loadOrder(req, res, next) {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(400).json({ error: 'Invalid order id.' });
@@ -67,11 +73,17 @@ router.post('/', async (req, res) => {
   if (!tableNumber) return res.status(400).json({ error: 'Table number is required.' });
 
   const order = await Order.create({ tableNumber, primaryWaiter: req.user._id });
+  await recordEvent(order, req.user, 'order_created', { tableNumber });
   res.status(201).json({ order: present(order) });
 });
 
 router.get('/:id', loadOrder, (req, res) => {
   res.json({ order: present(req.order) });
+});
+
+router.get('/:id/timeline', loadOrder, async (req, res) => {
+  const events = await OrderEvent.find({ order: req.order._id }).sort({ createdAt: 1, _id: 1 });
+  res.json({ events: events.map(presentEvent) });
 });
 
 router.post('/:id/lines', loadOrder, async (req, res) => {
@@ -107,18 +119,38 @@ router.post('/:id/lines', loadOrder, async (req, res) => {
     instructions: String(instructions).trim(),
   });
   await order.save();
+
+  const line = order.lines[order.lines.length - 1];
+  await recordEvent(order, req.user, 'line_added', {
+    lineId: line._id,
+    itemName: line.itemName,
+    quantity: line.quantity,
+    instructions: line.instructions,
+  });
   res.status(201).json({ order: present(order) });
+});
+
+router.post('/:id/notes', loadOrder, async (req, res) => {
+  const text = String((req.body || {}).text || '').trim();
+  if (!text) return res.status(400).json({ error: 'A note cannot be empty.' });
+  if (text.length > 500) {
+    return res.status(400).json({ error: 'A note can be at most 500 characters.' });
+  }
+  const event = await recordEvent(req.order, req.user, 'note_added', { text });
+  res.status(201).json({ event: presentEvent(event) });
 });
 
 router.post('/:id/archive', loadOrder, async (req, res) => {
   req.order.archived = true;
   await req.order.save();
+  await recordEvent(req.order, req.user, 'order_archived');
   res.json({ order: present(req.order) });
 });
 
 router.post('/:id/restore', loadOrder, async (req, res) => {
   req.order.archived = false;
   await req.order.save();
+  await recordEvent(req.order, req.user, 'order_restored');
   res.json({ order: present(req.order) });
 });
 
