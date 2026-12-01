@@ -224,3 +224,4 @@ router.post('/:id/restore', loadOrder, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.helpers = { canAccess, totalMinor, present };

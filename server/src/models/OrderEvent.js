@@ -6,8 +6,10 @@ const TYPES = [
   'line_added',
   'line_voided',
   'note_added',
-  'order_archived',
+   'order_archived',
   'order_restored',
+  'collaborator_added',
+  'collaborator_removed',
 ];
 
 // One row per thing that happened to an order. Rows are only ever added,
