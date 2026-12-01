@@ -1,9 +1,10 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireRole } = require('../middleware/auth');
 const { totalMinor } = require('./orders').helpers;
-const { dayStart, dayEnd } = require('../utils/dates');
+const { dayStart, dayEnd, todayString, formatIst } = require('../utils/dates');
+const { toCsv } = require('../utils/csv');
 
 const router = express.Router();
 
@@ -91,6 +92,45 @@ router.get('/', requireAuth, async (req, res) => {
     total,
     totalPages: Math.max(1, Math.ceil(total / limit)),
   });
+});
+// The day's orders as a CSV file: every order placed that day (archived ones
+// too), with its lines, total and status. Only a manager can export.
+router.get('/export', requireAuth, requireRole('manager'), async (req, res) => {
+  const date = String(req.query.date || todayString());
+  const start = dayStart(date);
+  if (!start) return res.status(400).json({ error: 'date must look like 2026-12-01.' });
+  const end = dayEnd(date);
+
+  const orders = await Order.find({ createdAt: { $gte: start, $lt: end } })
+    .sort({ createdAt: 1 })
+    .populate('primaryWaiter', 'name');
+
+  const rows = [
+    ['Order ID', 'Table', 'Status', 'Primary waiter', 'Placed at (IST)', 'Lines', 'Total (INR)'],
+  ];
+  for (const o of orders) {
+    const lines = o.lines
+      .map((l) => {
+        const note = l.instructions ? ` (${l.instructions})` : '';
+        const voided = l.voided ? ` [VOID: ${l.voidReason}]` : '';
+        return `${l.quantity} x ${l.itemName}${note}${voided}`;
+      })
+      .join(' | ');
+    rows.push([
+      o._id,
+      o.tableNumber,
+      o.status,
+      o.primaryWaiter ? o.primaryWaiter.name : '',
+      formatIst(o.createdAt),
+      lines,
+      (totalMinor(o) / 100).toFixed(2),
+    ]);
+  }
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="orders-${date}.csv"`);
+  // The leading mark helps Excel read the file as UTF-8.
+  res.send('\uFEFF' + toCsv(rows));
 });
 
 module.exports = router;

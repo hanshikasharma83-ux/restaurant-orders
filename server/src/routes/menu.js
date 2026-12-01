@@ -79,5 +79,70 @@ router.post('/:id/restore', requireRole('manager'), validId, async (req, res) =>
   if (!item) return res.status(404).json({ error: 'Menu item not found.' });
   res.json({ item: present(item) });
 });
+// Changes many items at once. Each item is handled on its own, so one bad
+// entry (a negative price, an unknown id) is rejected with a reason while the
+// others still go through. The reply says what happened to every item.
+router.post('/bulk', requireRole('manager'), async (req, res) => {
+  const updates = (req.body || {}).updates;
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return res.status(400).json({ error: 'updates must be a list with at least one item.' });
+  }
+  if (updates.length > 100) {
+    return res.status(400).json({ error: 'You can change at most 100 items at once.' });
+  }
+
+  const results = [];
+  for (const raw of updates) {
+    const entry = raw || {};
+    const result = { id: String(entry.id || ''), ok: false };
+    const reject = (reason) => {
+      result.error = reason;
+      results.push(result);
+    };
+
+    if (!mongoose.isValidObjectId(result.id)) {
+      reject('Invalid menu item id.');
+      continue;
+    }
+    if (entry.price === undefined && entry.isAvailable === undefined) {
+      reject('Nothing to change: give a price or isAvailable.');
+      continue;
+    }
+
+    let priceMinor;
+    if (entry.price !== undefined) {
+      priceMinor = rupeesToMinor(entry.price);
+      if (priceMinor === null) {
+        reject('Price must be a number that is 0 or more.');
+        continue;
+      }
+    }
+    if (entry.isAvailable !== undefined && typeof entry.isAvailable !== 'boolean') {
+      reject('isAvailable must be true or false.');
+      continue;
+    }
+
+    const item = await MenuItem.findById(result.id);
+    if (!item) {
+      reject('Menu item not found.');
+      continue;
+    }
+    if (item.archived) {
+      result.name = item.name;
+      reject('This item is archived. Restore it before changing it.');
+      continue;
+    }
+
+    result.name = item.name;
+    if (priceMinor !== undefined) item.priceMinor = priceMinor;
+    if (entry.isAvailable !== undefined) item.isAvailable = entry.isAvailable;
+    await item.save();
+    result.ok = true;
+    results.push(result);
+  }
+
+  const updated = results.filter((r) => r.ok).length;
+  res.json({ updated, rejected: results.length - updated, results });
+});
 
 module.exports = router;

@@ -23,4 +23,12 @@ function todayString() {
   return new Date(Date.now() + OFFSET_MINUTES * 60 * 1000).toISOString().slice(0, 10);
 }
 
-module.exports = { dayStart, dayEnd, todayString };
+// A moment shown as "2026-12-01 14:35:07" in IST, for files people read.
+function formatIst(date) {
+  return new Date(date.getTime() + OFFSET_MINUTES * 60 * 1000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
+}
+
+module.exports = { dayStart, dayEnd, todayString, formatIst };
