@@ -14,6 +14,7 @@ app.use('/api/menu', require('./routes/menu'));
 app.use('/api/orders', require('./routes/orderList'));
 app.use('/api/orders', require('./routes/collaborators'));
 app.use('/api/orders', require('./routes/orders'));
+app.use('/api/alerts', require('./routes/alerts'));
 // Central error handler. express-async-errors makes Express 4 forward errors
 // thrown inside async route handlers here, instead of hanging the request.
 app.use((err, req, res, next) => {

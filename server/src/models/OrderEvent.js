@@ -8,10 +8,10 @@ const TYPES = [
   'note_added',
    'order_archived',
   'order_restored',
-  'collaborator_added',
+   'collaborator_added',
   'collaborator_removed',
+  'alert_acknowledged',
 ];
-
 // One row per thing that happened to an order. Rows are only ever added,
 // never changed or removed, so the history cannot be rewritten.
 const eventSchema = new mongoose.Schema(

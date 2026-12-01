@@ -25,6 +25,9 @@ const orderSchema = new mongoose.Schema(
     primaryWaiter: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     collaborators: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     archived: { type: Boolean, default: false },
+        // When someone last acknowledged the slow-order alert for this order.
+    alertAcknowledgedAt: { type: Date, default: null },
+    alertAcknowledgedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     lines: [lineSchema],
   },
   { timestamps: true }
