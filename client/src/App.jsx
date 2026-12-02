@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
 import Layout from './Layout';
 import Login from './pages/Login';
+import Orders from './pages/Orders';
 
 function RequireAuth() {
   const { user, loading } = useAuth();
@@ -28,7 +29,8 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<Soon title="Dashboard" />} />
-            <Route path="/orders" element={<Soon title="Orders" />} />
+            <Route path="/orders" element={<Orders />} />
+            <Route path="/orders/:id" element={<Soon title="Order" />} />
             <Route path="/alerts" element={<Soon title="Alerts" />} />
             <Route path="/menu" element={<Soon title="Menu" />} />
           </Route>
