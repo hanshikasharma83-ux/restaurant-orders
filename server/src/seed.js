@@ -17,7 +17,12 @@ const menu = [
 ];
 
 async function run() {
-  await mongoose.connect(process.env.MONGODB_URI);
+await mongoose.connect(process.env.MONGODB_URI, {
+  maxIdleTimeMS: 30000,
+  heartbeatFrequencyMS: 5000,
+  serverSelectionTimeoutMS: 10000,
+  family: 4,
+});
   for (const u of users) {
     const passwordHash = await bcrypt.hash(u.password, 10);
     await User.updateOne(

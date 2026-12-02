@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
+const User = require('../models/User');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { totalMinor } = require('./orders').helpers;
 const { dayStart, dayEnd, todayString, formatIst } = require('../utils/dates');
@@ -10,6 +11,15 @@ const router = express.Router();
 
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Looks up the primary waiters' names with one plain query. This replaces
+// populate(): combined with the sort collation and paging, populate made the
+// database connection drop for waiters, so the names are fetched separately.
+async function waiterNames(orders) {
+  const ids = [...new Set(orders.map((o) => o.primaryWaiter.toString()))];
+  const users = await User.find({ _id: { $in: ids } }).select('name');
+  return Object.fromEntries(users.map((u) => [u._id.toString(), u.name]));
 }
 
 // One list for everything: search, filters, sorting and pagination all happen
@@ -72,8 +82,8 @@ router.get('/', requireAuth, async (req, res) => {
     .sort({ [sortKey]: dir, _id: dir })
     .collation({ locale: 'en', numericOrdering: true })
     .skip((page - 1) * limit)
-    .limit(limit)
-    .populate('primaryWaiter', 'name');
+    .limit(limit);
+  const names = await waiterNames(orders);
 
   res.json({
     orders: orders.map((o) => ({
@@ -81,7 +91,7 @@ router.get('/', requireAuth, async (req, res) => {
       tableNumber: o.tableNumber,
       status: o.status,
       archived: o.archived,
-      primaryWaiter: o.primaryWaiter ? { id: o.primaryWaiter._id, name: o.primaryWaiter.name } : null,
+      primaryWaiter: { id: o.primaryWaiter, name: names[o.primaryWaiter.toString()] || 'Unknown' },
       collaboratorCount: o.collaborators.length,
       lineCount: o.lines.filter((l) => !l.voided).length,
       total: totalMinor(o) / 100,
@@ -93,6 +103,7 @@ router.get('/', requireAuth, async (req, res) => {
     totalPages: Math.max(1, Math.ceil(total / limit)),
   });
 });
+
 // The day's orders as a CSV file: every order placed that day (archived ones
 // too), with its lines, total and status. Only a manager can export.
 router.get('/export', requireAuth, requireRole('manager'), async (req, res) => {
@@ -101,9 +112,8 @@ router.get('/export', requireAuth, requireRole('manager'), async (req, res) => {
   if (!start) return res.status(400).json({ error: 'date must look like 2026-12-01.' });
   const end = dayEnd(date);
 
-  const orders = await Order.find({ createdAt: { $gte: start, $lt: end } })
-    .sort({ createdAt: 1 })
-    .populate('primaryWaiter', 'name');
+  const orders = await Order.find({ createdAt: { $gte: start, $lt: end } }).sort({ createdAt: 1 });
+  const names = await waiterNames(orders);
 
   const rows = [
     ['Order ID', 'Table', 'Status', 'Primary waiter', 'Placed at (IST)', 'Lines', 'Total (INR)'],
@@ -120,7 +130,7 @@ router.get('/export', requireAuth, requireRole('manager'), async (req, res) => {
       o._id,
       o.tableNumber,
       o.status,
-      o.primaryWaiter ? o.primaryWaiter.name : '',
+      names[o.primaryWaiter.toString()] || '',
       formatIst(o.createdAt),
       lines,
       (totalMinor(o) / 100).toFixed(2),

@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './AuthContext';
 import Layout from './Layout';
 import Login from './pages/Login';
 import Orders from './pages/Orders';
+import OrderDetail from './pages/OrderDetail';
 
 function RequireAuth() {
   const { user, loading } = useAuth();
@@ -30,7 +31,7 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path="/" element={<Soon title="Dashboard" />} />
             <Route path="/orders" element={<Orders />} />
-            <Route path="/orders/:id" element={<Soon title="Order" />} />
+            <Route path="/orders/:id" element={<OrderDetail />} />
             <Route path="/alerts" element={<Soon title="Alerts" />} />
             <Route path="/menu" element={<Soon title="Menu" />} />
           </Route>
