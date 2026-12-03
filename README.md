@@ -2,7 +2,7 @@
 
 A small system that replaces paper tickets in a restaurant. A manager keeps the menu up to date. Waiters place orders and follow them from the table to the kitchen and back. Everyone can see which orders have been waiting too long.
 
-- **Live application:** https://restaurant-orders-3153.onrender.com
+- **Live application:** https://restaurant-orders-3l53.onrender.com
 - **Demo accounts:** the login page has buttons that fill them in.
 
 | Role | Email | Password |

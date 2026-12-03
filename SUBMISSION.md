@@ -3,7 +3,7 @@
 ## Links
 
 - **GitHub repository:** https://github.com/hanshikasharma83-ux/restaurant-orders
-- **Live application:** https://restaurant-orders-3153.onrender.com
+- **Live application:** https://restaurant-orders-3l53.onrender.com
 
 ## Notes for the reviewer
 
